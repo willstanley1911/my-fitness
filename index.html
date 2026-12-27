@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>My fitness</title>
+<meta name="claude:search" content="A gym log for a phone. Pick a category such as biceps, back or legs, type the exercise, then record weight and reps; the date fills itself in. A see-through human body, front and back, lights up from yellow to red for the muscles worked that day. Shows personal records, a weekly gym-visit target with a timer, an end-of-week list of missed muscle areas, and a body-weight goal chart. Deep purple starry galaxy look. Also known as a workout tracker.">
+<meta name="theme-color" content="#251258">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="My fitness"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<style>
+@font-face{font-family:Gabarito;src:url(fonts/gabarito-latin-wght-normal.woff2) format("woff2");font-weight:400 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(fonts/figtree-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{color-scheme:dark;--bg:#1d0f3c;--ink:#f7f3ff;--dim:#cbbfe6;--soft:#3b2766;--line:#ffffff2e;--yel:#ffd24a;--lil:#b79cff;--red:#d0301f;--pane:#12082b8c}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.big{font-family:Gabarito,Figtree,system-ui,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(32px,8.6vw,46px);font-weight:800}h2{font-size:22px}h3{font-size:18px}p{margin:0}
+.big{font-size:clamp(44px,13vw,64px);font-weight:800;font-variant-numeric:tabular-nums}
+.dim{color:var(--dim)}.sm{font-size:14px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+button:disabled{opacity:.3;cursor:default}
+:focus-visible{outline:3px solid #8fb0ff;outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ib{width:44px;padding:0;flex:none}.go{background:var(--yel);color:#1b1b1f}.soft{background:var(--soft)}.danger{background:var(--red);color:#fff}
+input{width:100%;min-height:48px;border:1.5px solid #ffffff45;border-radius:12px;background:#12082b;padding:9px 12px}
+input::placeholder{color:#a898cc}
+label{font-weight:600;font-size:14px;display:grid;gap:5px}
+
+#sky{position:fixed;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(95% 48% at 4% 93%,#9331cf,#7a2aac 32%,#4a1a72aa 66%,#0000),radial-gradient(110% 46% at 100% 0,#3b1e88,#2c1665 48%,#0000),linear-gradient(100deg,#210e44,#1c0c39 55%,#150a2e)}
+#sky canvas,#sky svg{position:absolute;inset:0;width:100%;height:100%}
+
+#app{max-width:1080px;margin:auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.row{display:flex;align-items:center;gap:8px}.row>.f{flex:1}
+.head{margin-bottom:14px}.head p{font-weight:600}
+.pane{background:var(--pane);border:1px solid var(--line);border-radius:20px;padding:16px}
+.cols{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}.cols>div{display:grid;gap:14px;align-content:start;grid-template-columns:minmax(0,1fr)}
+@media(min-width:800px){.cols{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+.note{background:var(--soft);border-radius:14px;padding:8px 8px 8px 16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}.note span{flex:1}
+
+.week{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:6px}
+.week svg{position:absolute;left:0;top:0;width:100%;height:64px}
+.week button{flex-direction:column;gap:0;padding:0;min-height:88px;justify-content:flex-start;font-size:13.5px;color:var(--dim);position:relative}
+.week button:disabled{opacity:1;color:#a898cc}.week i{height:64px;width:100%;position:relative;display:block}
+.week i::after{content:"";position:absolute;left:50%;top:var(--y);translate:-50% -50%;width:9px;height:9px;border-radius:50%;background:#7d69ae}
+.week .some i::after{width:15px;height:15px;background:var(--lil);box-shadow:0 0 0 6px #b79cff40}
+.week .full i::after{width:21px;height:21px;background:var(--yel);box-shadow:0 0 0 6px #ffd24a59,0 0 0 13px #ffd24a24}
+.week .on{color:var(--ink)}.week .on b{border-bottom:2px solid var(--yel)}
+
+.bodies{display:grid;grid-template-columns:1fr 1fr;gap:4px;max-width:470px;margin:auto}
+.bodies svg{display:block;width:100%;height:auto;max-height:58vh;overflow:visible}
+.bodies path{fill:#c4a8ff;fill-opacity:.17;stroke:#d9c8ff;stroke-opacity:.2;stroke-width:1.5;vector-effect:non-scaling-stroke}
+.bodies .ln{fill:none;stroke:#d9c8ff;stroke-opacity:.55;stroke-width:1.4}
+.bodies .m{cursor:pointer}.bodies .hot path{fill:var(--c);fill-opacity:.88;stroke:var(--c);stroke-opacity:.9}
+.bodies .pick path{stroke:#fff;stroke-opacity:1;stroke-width:2}
+.scale{display:flex;align-items:center;gap:10px;font-size:13.5px;color:var(--dim);max-width:340px;margin:10px auto 0}.scale i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#ffe14a,#ff9226 50%,#f0281e)}
+.said{text-align:center;min-height:3em;margin-top:10px;display:grid;place-content:center}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{background:var(--soft);border-radius:22px;padding:0 14px;font-size:15px}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+
+.ex{display:block;width:100%;text-align:left;border-radius:0;padding:13px 0;border-top:1px solid var(--line);font-weight:400}.ex:first-child{border-top:0}.ex.row{display:flex}
+.ex b{font:600 18px/1.2 Gabarito,sans-serif;overflow-wrap:anywhere}.ex .sets{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;font-variant-numeric:tabular-nums}
+.sets span{background:#ffffff17;border-radius:8px;padding:3px 9px;font-size:15px}.sets .top{background:var(--yel);color:#1b1b1f;font-weight:600}
+.pr{background:var(--yel);color:#1b1b1f;font-weight:600;font-size:13.5px;border-radius:12px;padding:2px 10px;white-space:nowrap}
+.miss{color:var(--yel);font-weight:600;font-size:14px}
+.empty{text-align:center;padding:14px 0 8px;display:grid;gap:10px;justify-items:center}.empty p{max-width:34ch}
+.bar{height:12px;border-radius:6px;background:#ffffff1f;overflow:hidden;margin:12px 0 6px}.bar i{display:block;height:100%;border-radius:6px;background:var(--yel)}
+.chart{position:relative;height:230px;touch-action:pan-y}.chart svg{width:100%;height:100%;display:block;overflow:visible}.chart text{fill:var(--dim);font-size:13px}
+.tip{position:absolute;top:0;background:#12082b;border:1px solid var(--line);border-radius:10px;padding:5px 10px;font-size:14px;pointer-events:none;white-space:nowrap}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin-top:8px}.cal span{font-size:13.5px;color:var(--dim)}
+.cal button{padding:0;min-height:48px;font-weight:400;border-radius:50%;aspect-ratio:1;max-height:56px;justify-self:center;width:100%;max-width:56px}
+.cal .some{background:#b79cff4d}.cal .full{background:var(--yel);color:#1b1b1f;font-weight:600}.cal .now{box-shadow:inset 0 0 0 2px var(--ink)}
+
+#dock{border:1px solid var(--line);position:fixed;z-index:5;left:50%;translate:-50%;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:2px;background:#12082bf2;padding:6px;border-radius:22px;box-shadow:0 6px 24px #0006;width:min(440px,calc(100% - 20px))}
+#dock button{flex:1;flex-direction:column;gap:1px;min-height:54px;padding:0;font-size:13px;border-radius:16px;color:var(--dim)}#dock [aria-current=page]{color:var(--ink);background:var(--soft)}
+#dock .go{flex:0 0 58px;color:#1b1b1f}#dock .go svg{width:30px;height:30px;stroke-width:2.6}
+
+dialog{border:1px solid var(--line);border-radius:22px;padding:20px;width:min(440px,calc(100% - 24px));max-height:88%;background:var(--bg);color:var(--ink);box-shadow:0 12px 50px #0007}
+dialog::backdrop{background:#0a0418b8}dialog h2{font-size:25px}dialog form{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}.acts button{flex:1 1 auto;min-height:48px}
+#sheet{width:100%;max-width:560px;height:100%;max-height:none;margin:0 auto;border-radius:0;border-width:0;padding:max(12px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom));background:linear-gradient(170deg,#2c1665,#1d0f3c 45%)}
+.set{display:grid;grid-template-columns:26px minmax(0,1fr) auto minmax(0,1fr) auto 44px;gap:7px;align-items:center;margin-bottom:8px}.set input{text-align:center;font-size:20px;font-weight:600;padding:4px}.set input::placeholder{font-weight:400}
+#err{color:#ffb3a8;font-weight:600}
+#win{text-align:center;overflow:visible;background:#2a1658}#win svg{width:150px;margin:-6px auto 0;display:block}#win .big{color:var(--yel)}
+#toast{position:fixed;z-index:60;left:50%;translate:-50%;bottom:calc(88px + env(safe-area-inset-bottom));background:#12082b;border:1px solid #fff4;padding:4px 8px 4px 18px;min-height:48px;display:flex;align-items:center;gap:6px;border-radius:14px;max-width:calc(100% - 32px);width:max-content}#toast button{color:var(--yel)}
+@media(prefers-reduced-motion:no-preference){#win[open] svg{animation:pop .5s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{scale:.2;rotate:-60deg;opacity:0}}}
+</style></head><body>
+<div id="sky" aria-hidden="true"><canvas id="stars"></canvas><svg id="figs"></svg></div>
+<main id="app"><h1>My fitness</h1><p class="dim">Opening your log…</p></main>
+<nav id="dock" aria-label="Sections" hidden></nav>
+<dialog id="dlg"></dialog><dialog id="sheet" aria-label="Log an exercise"></dialog><dialog id="win" aria-label="New personal record"></dialog>
+<div id="toast" role="status" hidden><span></span><button type="button">Undo</button></div>
+<script src="body.js"></script>
+<script src="muscles.js"></script>
+<script src="app.js"></script>
+</body></html>
