@@ -39,3 +39,5 @@ const RULES=[
 function musclesFor(cat,name){const n=String(name||'').toLowerCase();
  if(cat==='legs'&&/kick ?back/.test(n))return{glutes:1,hams:.4};
  return((cat==='cardio'?CARDIO:RULES).find(r=>r[0].test(n))||[0,CAT[cat]?.[1]||{}])[1]}
+/* yellow at 1 set, red from 10 */
+const heat=n=>{const t=Math.max(0,Math.min(1,(n-1)/9)),S=[[255,225,74],[255,146,38],[240,40,30]],i=t<.5?0:1,f=t*2-i;return`rgb(${S[i].map((v,j)=>Math.round(v+(S[i+1][j]-v)*f))})`};
