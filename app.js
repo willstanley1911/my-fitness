@@ -55,22 +55,29 @@ const cardio=e=>e.cat==='cardio';
 const beats=(a,b)=>a[0]>b[0]||(a[0]===b[0]&&a[1]>b[1]);
 /* a lifting set is [kg, reps, 1 if to failure, seconds rested before it]; a cardio entry is [km, minutes, kcal, steps, max heart rate]. Stair machines count steps, not distance; a big number in the
    km place of an older stair entry was the step count, typed before there was a box for it */
-const stairs=e=>cardio(e)&&/stair|step|climb ?mill/i.test(e.name),steps=s=>s[3]||(s[0]>=50?s[0]:0);
-const rank=(e,s)=>cardio(e)?[stairs(e)?steps(s):s[0],s[1]]:s,big=n=>num(n).toLocaleString('en-GB');
+const stairs=e=>cardio(e)&&dist(e)==='steps',steps=s=>s[3]||(s[0]>=50?s[0]:0);
+/* distance is kept in km. A big number for a rower was metres, typed before it had its own unit */
+const metres=s=>s[0]>=50?s[0]:Math.round(s[0]*1000),far=e=>cardio(e)&&dist(e)==='m';
+const secs=t=>t<60?t+' sec':Math.floor(t/60)+' min'+(t%60?' '+t%60+' sec':'');
+const rank=(e,s)=>cardio(e)?[stairs(e)?steps(s):far(e)?metres(s):s[0],s[1]]:kind(e)==='hold'?[0,s[1]]:kind(e)==='assist'?[-s[0],s[1]]:s,big=n=>num(n).toLocaleString('en-GB');
 const topSet=e=>e.sets.reduce((a,s)=>!a||beats(rank(e,s),rank(e,a))?s:a,null);
 const kcal=x=>x.ex.filter(cardio).reduce((a,e)=>a+e.sets.reduce((b,s)=>b+(s[2]||0),0),0);
-const setTxt=(e,s)=>cardio(e)?[s[1]&&hm(s[1]),stairs(e)&&steps(s)?big(steps(s))+' steps':s[0]&&num(s[0])+' km',s[2]&&big(s[2])+' kcal',s[4]&&s[4]+' bpm max'].filter(Boolean).join(', '):(s[0]?`${num(s[0])}\u00a0kg\u00a0×\u00a0${s[1]}`:`${s[1]}\u00a0reps`)+(s[2]?' to failure':'');
+const setTxt=(e,s)=>cardio(e)?[s[1]&&hm(s[1]),stairs(e)&&steps(s)?big(steps(s))+' steps':s[0]&&(far(e)?big(metres(s))+' m':num(s[0])+' km'),s[2]&&big(s[2])+' kcal',s[4]&&s[4]+' bpm max'].filter(Boolean).join(', '):byTime(e)?(s[0]?num(s[0])+'\u00a0kg, ':'')+secs(s[1]):(s[0]?`${num(s[0])}\u00a0kg${kind(e)==='assist'?' help':''}\u00a0×\u00a0${s[1]}`:`${s[1]}\u00a0reps`)+(s[2]?' to failure':'');
 const rests=ex=>ex.filter(e=>!cardio(e)).flatMap(e=>e.sets.map(s=>s[3]||0).filter(Boolean)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
 const pulse=e=>Math.max(0,...e.sets.map(s=>s[4]||0));
+function better(e,n,b){const up=n[0]>b[0],a=n[0]-b[0],t=n[1]-b[1];
+ if(cardio(e)){const u=dist(e);return up?!b[0]?`First time with ${u==='steps'?'steps':'distance'} recorded`:u==='steps'?big(a)+' more steps':u==='m'?big(a)+' m further':num(a)+' km further':hm(t)+' longer'}
+ if(up)return kind(e)==='assist'?num(a)+' kg less help':b[0]?num(a)+' kg heavier':'First time with added weight';
+ return byTime(e)?secs(t)+' longer':t+(t===1?' more rep':' more reps')}
 function scan(){const rec=new Map(),prs=new Map();
  for(const D of days())for(const e of D.ex){const k=key(e),t=topSet(e);if(!t)continue;const r=rec.get(k)||{name:e.name,cat:e.cat,log:[],best:null};
-  const n=rank(e,t);if(r.best&&beats(n,rank(e,r.best.s))){const b=rank(e,r.best.s),up=n[0]>b[0];prs.set(e.id,{e,d:D.d,s:t,was:r.best.s,by:cardio(e)?(up?(b[0]?(stairs(e)?big(n[0]-b[0])+' more steps':num(n[0]-b[0])+' km further'):stairs(e)?'First time with steps recorded':'First time with distance recorded'):hm(n[1]-b[1])+' longer'):up?(b[0]?num(n[0]-b[0])+' kg heavier':'First time with added weight'):(n[1]-b[1])+(n[1]-b[1]===1?' more rep':' more reps')})}
+  const n=rank(e,t);if(r.best&&beats(n,rank(e,r.best.s))){const b=rank(e,r.best.s),up=n[0]>b[0];prs.set(e.id,{e,d:D.d,s:t,was:r.best.s,by:better(e,n,b)})}
   if(!r.best||beats(n,rank(e,r.best.s)))r.best={s:t,d:D.d};r.log.push({d:D.d,s:t,e});r.name=e.name;r.cat=e.cat;rec.set(k,r)}
  return{rec,prs}}
 
 /* ---------- muscle load: sets for each muscle, helping muscles count part. Ten minutes of cardio counts as one set ---------- */
-function load(ex){const o={};for(const e of ex){const n=cardio(e)?e.sets.reduce((a,s)=>a+(s[1]||(stairs(e)?steps(s)/60:s[0]*6)||(s[2]||0)/10)/10,0):e.sets.length;for(const[m,f]of Object.entries(musclesFor(e.cat,e.name))){const x=o[m]||(o[m]={n:0,by:[]});x.n+=n*f;if(!x.by.includes(e.name))x.by.push(e.name)}}return o}
-const svgs={};for(const s of['front','back'])svgs[s]=`<svg viewBox="${BODY[s].box}" role="img" aria-label="Body from the ${s}">`+BODY[s].parts.map(([n,ps])=>{const m=PART[s][n];return`<g${m?` class="m" data-m="${m}"`:''}>${ps.map(p=>`<path d="${p}"/>`).join('')}</g>`}).join('')+`<path class="ln" d="${BODY[s].line}"/></svg>`;
+function load(ex){const o={};for(const e of ex){const n=cardio(e)?e.sets.reduce((a,s)=>a+(s[1]||(stairs(e)?steps(s)/60:far(e)?metres(s)*.006:s[0]*6)||(s[2]||0)/10)/10,0):e.sets.length;for(const[m,f]of Object.entries(musclesFor(e.cat,e.name))){const x=o[m]||(o[m]={n:0,by:[]});x.n+=n*f;if(!x.by.includes(e.name))x.by.push(e.name)}}return o}
+const svgs={};for(const s of['front','back'])svgs[s]=`<svg viewBox="${BODY[s].box}" role="img" aria-label="Body from the ${s}">`+BODY[s].parts.map(([n,ps])=>{const m=PART[s][n],G=(m,ps)=>`<g${m?` class="m" data-m="${m}"`:''}>${ps.map(p=>`<path d="${p}"/>`).join('')}</g>`;return Array.isArray(m)?ps.map((p,i)=>G(m[i],[p])).join(''):G(m,ps)}).join('')+`<path class="ln" d="${BODY[s].line}"/></svg>`;
 
 /* ---------- views ---------- */
 let tab='today',day=null,pick='',month=null,last='';
@@ -99,7 +106,7 @@ function todayView(){const d=D(),x=dayOf(d),{prs}=scan(),now=d===today(),W=lastK
  <section class="pane"><div class="row"><h2 class="f">Workout</h2>${kcal(x)?`<span class="dim">${big(kcal(x))} kcal</span>`:''}${x.ex.length?`<button class="soft" data-a="add">Add exercise</button>`:''}</div>${now&&resting()?`<div class="note" style="margin:10px 0 0"><span>Resting <b class="resting">${ms(Math.floor(resting()))}</b></span><button data-a="norest">Stop</button></div>`:''}${x.ex.length?`<div>${x.ex.map(e=>{const p=prs.get(e.id),t=topSet(e);return`<button class="ex" data-ex="${esc(e.id)}"><span class="row"><b class="f">${esc(e.name)}</b>${p?'<span class="pr">New PR</span>':''}<span class="dim sm">${CAT[e.cat]?.[0]||''}</span></span><span class="sets">${e.sets.map(s=>`<span class="${p&&s===t?'top':''}">${setTxt(e,s)}</span>`).join('')}</span>${rests([e]).length?`<span class="dim sm" style="display:block;margin-top:6px">Rested ${ms(avg(rests([e])))} on average</span>`:''}</button>`}).join('')}</div>`:`<div class="empty"><p class="dim">Nothing logged ${now?'yet today':'on this day'}.</p><button class="go" data-a="add">${ic('plus')}Add exercise</button>${!demo&&!days().length?'<button data-a="demo">See it with example data</button>':''}</div>`}</section>${recapPane()}
  <section class="pane row"><div class="f"><h3>${W?num(W.kg)+' kg':'Body weight'}</h3><p class="dim sm">${W?toGo(W.kg,g.kg)+', weighed '+nice(W.d):'Goal '+num(g.kg)+' kg'}</p></div><button class="soft" data-a="weigh">Weigh in</button></section></div></div>`}
 /* ---------- end of week: areas with few or no sets. Lifting only, so a long run does not count as leg training ---------- */
-const AREA={chest:['Chest','chest','Bench press'],lats:['Upper back','back','Lat pulldown'],fdelt:['Front shoulders','shoulders','Shoulder press'],rdelt:['Rear shoulders','shoulders','Rear delt fly'],biceps:['Biceps','biceps','Dumbbell curl'],triceps:['Triceps','triceps','Tricep pushdown'],abs:['Abs','core','Cable crunch'],low:['Lower back','back','Back extension'],glutes:['Glutes','legs','Hip thrust'],quads:['Quads','legs','Leg press'],hams:['Hamstrings','legs','Leg curl'],calves:['Calves','legs','Calf raise']};
+const AREA={chest:['Chest','chest','Bench press'],mid:['Upper back','back','Seated cable row'],lats:['Lats','lats','Lat pulldown'],fdelt:['Front shoulders','shoulders','Shoulder press'],rdelt:['Rear shoulders','shoulders','Rear delt fly'],biceps:['Biceps','biceps','Dumbbell curl'],triceps:['Triceps','triceps','Tricep pushdown'],abs:['Abs','core','Cable crunch'],low:['Lower back','back','Back extension'],glutes:['Glutes','legs','Hip thrust'],quads:['Quads','legs','Leg press'],hams:['Hamstrings','legs','Leg curl'],calves:['Calves','legs','Calf raise']};
 const LIGHT=4;
 function gaps(w){const all=weekOf(w).flatMap(d=>dayOf(d).ex),L=load(all.filter(e=>!cardio(e))),mine=[...scan().rec.values()].filter(r=>r.cat!=='cardio').sort((a,b)=>a.log[a.log.length-1].d<b.log[b.log.length-1].d?1:-1);
  const o=Object.entries(AREA).map(([m,[n,cat,name]])=>{const v=L[m]?.n||0,own=mine.find(r=>(musclesFor(r.cat,r.name)[m]||0)>=.8);return{n,v,cat:own?own.cat:cat,name:own?own.name:name}}).filter(x=>x.v<LIGHT).sort((a,b)=>a.v-b.v);
@@ -139,7 +146,7 @@ function bringIn(text){let j;try{j=JSON.parse(text)}catch{}if(j?.app!=='my-fitne
  for(const[id,v]of Object.entries(j.docs)){if(!v||typeof v!=='object')continue;
   if(id==='goals'){if(!doc('goals')&&n0(v.kg,400)>=25)pend.goals={kg:n0(v.kg,400),days:Math.min(7,Math.round(n0(v.days,7))||3),mins:Math.round(n0(v.mins,600))||60};continue}
   const d=/^d-(\d{4}-\d\d-\d\d)$/.exec(id)?.[1];if(!d||iso(dt(d))!==d)continue;
-  const ex=(Array.isArray(v.ex)?v.ex:[]).filter(e=>e&&CAT[e.cat]&&e.name&&Array.isArray(e.sets)).map(e=>({id:String(e.id),cat:e.cat,name:String(e.name).slice(0,60),sets:e.sets.filter(Array.isArray).map(s=>e.cat==='cardio'?[n0(s[0],2000),n0(s[1],2000),n0(s[2],2e4),n0(s[3],2e5),n0(s[4],250)]:[n0(s[0],2000),n0(s[1],2000),s[2]?1:0,n0(s[3],1800)]).filter(s=>e.cat==='cardio'?s.some(v=>v):s[1])})).filter(e=>e.sets.length);
+  const ex=(Array.isArray(v.ex)?v.ex:[]).filter(e=>e&&CAT[e.cat]&&e.name&&Array.isArray(e.sets)).map(e=>({id:String(e.id),cat:e.cat,name:String(e.name).slice(0,60),sets:e.sets.filter(Array.isArray).map(s=>e.cat==='cardio'?[n0(s[0],2e5),n0(s[1],2000),n0(s[2],2e4),n0(s[3],2e5),n0(s[4],250)]:[n0(s[0],2000),n0(s[1],7200),s[2]?1:0,n0(s[3],1800)]).filter(s=>e.cat==='cardio'?s.some(v=>v):s[1])})).filter(e=>e.sets.length);
   const vis=(Array.isArray(v.vis)?v.vis:[]).filter(a=>Array.isArray(a)&&a[0]>0&&a[1]>a[0]&&a[1]-a[0]<=432e5).map(a=>[+a[0],+a[1]]),x={d,ex,vis,mins:n0(v.mins,1440),start:0,kg:n0(v.kg,400)},m=merge(dayOf(d),x);pend['d-'+d]=synced?m:{...m,blind:1};n++}
  if(!n)return'There were no days in that log.';kept();render();flush();toast(`${n} day${n===1?'':'s'} brought in`)}
 function bringBox(){ask(`<h2>Bring in a log</h2><p class="dim">Days are added to what is already here. Nothing is removed.</p><label>Choose a backup file<input type="file" id="bf" accept=".json,application/json"></label><label>Or paste a copied log<input id="bt" autocomplete="off"></label>${acts(false,'Bring in')}`,()=>bringIn($('bt').value));
@@ -153,7 +160,7 @@ function render(){if(!ready)return;
  if($('wc'))chart($('wc'),kgs().map(x=>({d:x.d,v:x.kg})),goals().kg,'kg');
  $('dock').hidden=false;const nav=(t,i,n)=>`<button data-tab="${t}" ${tab===t?'aria-current="page"':''}>${ic(i)}${n}</button>`,dh=nav('today','today','Day')+nav('records','pr','Records')+`<button class="go" data-a="add" aria-label="Add exercise">${ic('plus')}</button>`+nav('weight','scale','Weight')+nav('history','stats','Stats');
  if($('dock').dataset.h!==dh){$('dock').innerHTML=dh;$('dock').dataset.h=dh}}
-let tick=0;setInterval(()=>{const x=ready&&running();if(x&&$('clock'))$('clock').textContent=clock(x);if(R){const s=resting(),t=ms(Math.floor(s));document.querySelectorAll('.resting').forEach(n=>n.textContent=t);if(!s){render();if(S)sheet()}}if(x&&tab==='history'&&++tick%30===0)render()},1000);
+let tick=0;setInterval(()=>{if(S?.run&&byTime(S)){const n=$(`s${S.run.i}-1`);if(n)n.value=ms(ran())}const x=ready&&running();if(x&&$('clock'))$('clock').textContent=clock(x);if(R){const s=resting(),t=ms(Math.floor(s));document.querySelectorAll('.resting').forEach(n=>n.textContent=t);if(!s){render();if(S)sheet()}}if(x&&tab==='history'&&++tick%30===0)render()},1000);
 let seen=today();const roll=()=>{if(today()!==seen){seen=today();render()}};setInterval(roll,30000);document.addEventListener('visibilitychange',()=>{roll();if(!document.hidden)flush()});
 
 /* ---------- line chart with a readout under the finger ---------- */
@@ -190,57 +197,73 @@ function visitBox(d,i,fin){const x=dayOf(d),old=fin?[x.start,Date.now()]:x.vis[i
   if(old&&!fin)vis[i]=[from,to];else vis.push([from,to]);save(vis,0,`${a} to ${b} saved`)});enter()}
 function looseBox(d){const x=dayOf(d);ask(`<h2>Minutes without times</h2><p class="dim">${say(d,{weekday:'long',day:'numeric',month:'long'})}</p><label>Minutes<input id="mi" inputmode="numeric" autocomplete="off" value="${loose(x)}"></label>${acts(true)}`,act=>{const v=act==='del'?0:Math.round(val('mi'));if(!(v>=0&&v<=720))return'Enter the minutes as a number up to 720.';const n=hits(d);setDay(d,{mins:timed(dayOf(d))+v});counted(d,n,v?hm(v)+' saved':'Minutes removed')});enter()}
 function goalBox(){const g=goals();ask(`<h2>Goals</h2><label>Target weight, kg<input id="gk" inputmode="decimal" autocomplete="off" value="${num(g.kg)}"></label><label>Gym visits a week<input id="gd" inputmode="numeric" autocomplete="off" value="${g.days}"></label><label>Minutes for a visit to count<input id="gm" inputmode="numeric" autocomplete="off" value="${g.mins}"></label>${acts(false)}`,()=>{const k=val('gk'),d=val('gd'),m=val('gm');if(!(k>=25&&k<=400))return'Enter a target weight in kilograms.';if(!(Number.isInteger(d)&&d>=1&&d<=7))return'Visits a week should be 1 to 7.';if(!(m>=1&&m<=600))return'Minutes should be 1 to 600.';put('goals',{kg:num(k),days:d,mins:Math.round(m)})});enter()}
-function recBox(k){const r=scan().rec.get(k);if(!r)return;const byW=r.log.some(l=>rank(r,l.s)[0]),pts=r.log.map(l=>({d:l.d,v:rank(r,l.s)[byW?0:1]})).filter(p=>p.v),hr=r.log.filter(l=>pulse(l.e)).map(l=>({d:l.d,v:pulse(l.e)})),unit=cardio(r)?(byW?(stairs(r)?'steps':'km'):'min'):byW?'kg':'reps';
+function recBox(k){const r=scan().rec.get(k);if(!r)return;const byW=r.log.some(l=>rank(r,l.s)[0]),pts=r.log.map(l=>({d:l.d,v:Math.abs(rank(r,l.s)[byW?0:1])})).filter(p=>p.v),hr=r.log.filter(l=>pulse(l.e)).map(l=>({d:l.d,v:pulse(l.e)})),unit=cardio(r)?(byW?far(r)?'m':dist(r)||'km':'min'):byW?kind(r)==='assist'?'kg help':'kg':byTime(r)?'sec':'reps';
  ask(`<h2>${esc(r.name)}</h2><p><span class="pr">Best ${setTxt(r,r.best.s)}</span> <span class="dim sm">${nice(r.best.d)}</span></p>${pts.length>1?`<p class="dim sm">Top set each time, ${unit}</p><div class="chart" id="rc" style="height:170px"></div>`:''}${hr.length>1?`<p class="dim sm">Max heart rate, bpm. ${beat(hr[hr.length-1].v,hr[0].v)} since ${say(hr[0].d)}. Lower for the same effort usually means you’re getting fitter.</p><div class="chart" id="hc" style="height:150px"></div>`:''}<div>${r.log.slice(-12).reverse().map(l=>`<div class="ex row"><span class="f" style="white-space:nowrap">${say(l.d,{day:'numeric',month:'short',year:'numeric'})}</span><span style="text-align:right">${setTxt(r,l.s)}</span></div>`).join('')}</div><button type="button" class="soft" data-x>Close</button>`);if($('rc'))chart($('rc'),pts,null,unit);if($('hc'))chart($('hc'),hr,null,'bpm')}
 
 /* ---------- log an exercise ---------- */
 const blank=c=>Array(c?5:4).fill('');
-const typed=e=>e.sets.map(s=>{const m=cardio(e)&&stairs(e)&&steps(s)&&!s[3]?[0,s[1],s[2],s[0],s[4]]:s;return blank(cardio(e)).map((_,i)=>String(m[i]||''))});
+const typed=e=>e.sets.map(s=>{const m=cardio(e)&&stairs(e)&&steps(s)&&!s[3]?[0,s[1],s[2],s[0],s[4]]:far(e)?[metres(s),...s.slice(1)]:s;return blank(cardio(e)).map((_,i)=>String(m[i]||''))});
 let S=null;const keep=()=>ls.set('draft',S&&!demo?{...S,at:Date.now()}:null);
 function openSheet(e){S=e?{id:e.id,d:D(),cat:e.cat,name:e.name,sets:typed(e)}:{id:'',d:day,cat:'',name:'',sets:[blank()]};sheet();$('sheet').showModal();$('sheet').scrollTop=0}
 const lastTime=()=>{const r=S.name.trim()&&S.cat&&scan().rec.get(key(S)),d=S.d||today();return r&&r.log.filter(l=>l.e.id!==S.id&&l.d<=d).pop()};
-function sheet(){const d=S.d||today(),c=S.cat==='cardio';S.sets=S.sets.map(s=>blank(c).map((_,i)=>s[i]??''));const rest=!c&&resting();
+/* times are typed as seconds or m:ss, and shown as m:ss */
+const sec=v=>{v=String(v).trim();const m=/^(\d+):([0-5]?\d)$/.exec(v);return m?m[1]*60+ +m[2]:/^\d+([.,]\d+)?$/.test(v)?Math.round(+v.replace(',','.')):NaN},shown=v=>sec(v)>0?ms(sec(v)):v;
+/* the set timer lives in the draft, so it carries on if the app is closed */
+const ran=()=>Math.max(1,Math.min(7200,Math.round((Date.now()-S.run.at)/1000)));let lock=null;
+function halt(){lock?.release?.().catch(()=>{});lock=null;if(!S?.run)return;if(byTime(S)&&S.sets[S.run.i])S.sets[S.run.i][1]=String(ran());delete S.run}
+function time(i){halt();const x=S.sets[i],t=resting();if(t){x[3]=String(Math.max(1,Math.round(t)));setRest(0)}S.run={i,at:Date.now()};navigator.wakeLock?.request('screen').then(l=>{if(S?.run)lock=l;else l.release()}).catch(()=>{});rows();keep()}
+function sheet(){const d=S.d||today();
  $('sheet').innerHTML=`<form novalidate style="display:grid;gap:18px;grid-template-columns:minmax(0,1fr)"><div class="row"><div class="f"><h2>${S.id?'Edit exercise':'Add exercise'}</h2><p class="dim">${say(d,{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><button type="button" class="ib" data-s="close" aria-label="Close">${ic('x')}</button></div>
  <div class="chips" role="group" aria-label="Category">${Object.entries(CAT).map(([k,v])=>`<button type="button" data-cat="${k}" aria-pressed="${k===S.cat}">${v[0]}</button>`).join('')}</div>
  <div ${S.cat?'':'hidden'} style="display:grid;gap:18px"><div style="display:grid;gap:10px"><label>Exercise<input id="xn" maxlength="60" autocomplete="off" autocapitalize="sentences" enterkeyhint="done" placeholder="Type what you did" value="${esc(S.name)}"></label><div class="chips" id="sug"></div><p class="sm dim" id="hint"></p><button type="button" class="soft" id="how" data-s="how" hidden>${ic('play')}Show me how</button></div>
- <div><div class="row" style="margin-bottom:8px"><h3 class="f">${c?'What the machine showed':'Sets'}</h3><button type="button" class="soft" data-s="same" id="same" hidden></button></div>
- ${S.sets.map((s,i)=>`${!c&&+s[3]?`<p class="rested">Rested ${ms(+s[3])}<button type="button" data-s="unrest" data-i="${i}" aria-label="Remove this rest">${ic('x')}</button></p>`:''}<div class="set ${c?'car':''}">${c?`<label>Minutes<input data-i="${i}" data-j="1" id="s${i}-1" inputmode="decimal" autocomplete="off" value="${esc(s[1])}"></label><label><span class="du">Km</span><input class="di" data-i="${i}" data-j="0" id="s${i}-0" inputmode="decimal" autocomplete="off" value="${esc(s[0])}"></label><label>Kcal<input data-i="${i}" data-j="2" id="s${i}-2" inputmode="numeric" autocomplete="off" value="${esc(s[2])}"></label><label>Max bpm<input data-i="${i}" data-j="4" id="s${i}-4" inputmode="numeric" autocomplete="off" value="${esc(s[4])}"></label>`:`<span class="dim">${i+1}</span><input data-i="${i}" data-j="0" id="s${i}-0" inputmode="decimal" autocomplete="off" placeholder="kg" aria-label="Set ${i+1} weight in kg" value="${esc(s[0])}"><span class="dim">×</span><input data-i="${i}" data-j="1" id="s${i}-1" inputmode="numeric" autocomplete="off" placeholder="reps" aria-label="Set ${i+1} reps" value="${esc(s[1])}"><button type="button" class="fail" data-s="fail" data-i="${i}" aria-pressed="${!!+s[2]}" aria-label="Set ${i+1} was to failure">To failure</button>`}<button type="button" class="ib" data-s="rm" data-i="${i}" aria-label="Remove set ${i+1}" ${S.sets.length<2?'disabled':''}>${ic('x')}</button></div>`).join('')}
- ${rest?`<div class="note" style="margin:0"><span>Resting <b class="resting">${ms(Math.floor(rest))}</b></span><button type="button" data-s="norest">Cancel</button><button type="button" class="go" data-s="next">Start next set</button></div>`:`<div class="acts"><button type="button" class="soft" data-s="more">${ic('plus')}${c?'Add another':'Add set'}</button>${c?'':`<button type="button" class="soft" data-s="rest">${ic('clock')}Start rest</button>`}</div>`}<p class="sm dim" style="margin-top:8px">${c?'Fill in whichever ones you have.':'Leave the weight blank for bodyweight.'}</p></div>
+ <div id="rows"></div>
  <p id="serr" role="alert" hidden style="color:#ffb3a8;font-weight:600"></p><div class="acts">${S.id?'<button type="button" class="soft" data-s="del">Delete</button>':''}<button class="go">Save exercise</button></div></div></form>`;
- $('sheet').firstChild.onsubmit=saveEx;hints();keep()}
-/* the middle box follows the machine: steps for a stairmaster, km for the rest */
-function unitBox(){const st=stairs(S)?3:0;$('sheet').querySelectorAll('.di').forEach(n=>{if(+n.dataset.j===st)return;n.dataset.j=st;n.value=S.sets[n.dataset.i][st]??'';n.inputMode=st?'numeric':'decimal';n.previousElementSibling.textContent=st?'Steps':'Km'})}
-function hints(){if(!S.cat)return;unitBox();const q=S.name.trim().toLowerCase(),mine=[...scan().rec.values()].filter(r=>r.cat===S.cat).reverse().map(r=>r.name),all=[...new Map([...mine,...CAT[S.cat][2]].map(n=>[key({cat:S.cat,name:n}),n])).values()],sug=all.filter(n=>n.toLowerCase()!==q&&(!q||n.toLowerCase().includes(q))).slice(0,q?4:8);
- $('sug').innerHTML=sug.map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('');$('sug').hidden=!sug.length;
+ $('sheet').firstChild.onsubmit=saveEx;rows();hints();keep()}
+/* the boxes follow the exercise: they are redrawn when the name changes how it is measured */
+let shape='';const shapeOf=()=>kind(S)+(S.cat==='cardio'?dist(S):''),kgBox=()=>kind(S)!=='hold';
+function rows(){shape=shapeOf();const k=kind(S),c=k==='cardio',t=byTime(S),u=dist(S),run=S.run?.i;S.sets=S.sets.map(s=>blank(c).map((_,i)=>s[i]??''));const rest=!c&&resting();
+ const box=(i,j,id,v,more)=>`<input data-i="${i}" data-j="${j}" id="s${i}-${id}" autocomplete="off" value="${esc(v)}" ${more}>`,lab=(n,x)=>`<label>${n}${x}</label>`,nm='inputmode="numeric"',dc='inputmode="decimal"';
+ $('rows').innerHTML=`<div class="row" style="margin-bottom:8px"><h3 class="f">${c?'Your session':'Sets'}</h3><button type="button" class="soft" data-s="same" id="same" hidden></button></div>
+ ${S.sets.map((s,i)=>`${!c&&+s[3]?`<p class="rested">Rested ${ms(+s[3])}<button type="button" data-s="unrest" data-i="${i}" aria-label="Remove this rest">${ic('x')}</button></p>`:''}<div class="set ${c?u?'car':'car nod':t?k:''}">${c?lab('Minutes',box(i,1,1,s[1],dc))+(u?lab({steps:'Steps',m:'Metres',km:'Km'}[u],box(i,u==='steps'?3:0,0,s[u==='steps'?3:0],u==='km'?dc:nm)):'')+lab('Kcal',box(i,2,2,s[2],nm))+lab('Max bpm',box(i,4,4,s[4],nm))
+ :`<span class="dim">${i+1}</span>${kgBox()?box(i,0,0,s[0],`${dc} placeholder="${k==='assist'?'kg help':'kg'}" aria-label="Set ${i+1} ${k==='assist'?'help':'weight'} in kg"`):''}${t?box(i,1,1,run===i?ms(ran()):shown(s[1]),`${nm} placeholder="secs" aria-label="Set ${i+1} time in seconds" ${run===i?'readonly':''}`)+`<button type="button" class="fail run" data-s="time" data-i="${i}" aria-pressed="${run===i}" aria-label="${run===i?'Stop':'Start'} timing set ${i+1}">${ic(run===i?'pause':'play')}${run===i?'Stop':'Start'}</button>`
+ :`<span class="dim">×</span>${box(i,1,1,s[1],`${nm} placeholder="reps" aria-label="Set ${i+1} reps"`)}<button type="button" class="fail" data-s="fail" data-i="${i}" aria-pressed="${!!+s[2]}" aria-label="Set ${i+1} was to failure">To failure</button>`}`}<button type="button" class="ib" data-s="rm" data-i="${i}" aria-label="Remove set ${i+1}" ${S.sets.length<2?'disabled':''}>${ic('x')}</button></div>`).join('')}
+ ${rest?`<div class="note" style="margin:0"><span>Resting <b class="resting">${ms(Math.floor(rest))}</b></span><button type="button" data-s="norest">Cancel</button><button type="button" class="go" data-s="next">Start next set</button></div>`:`<div class="acts"><button type="button" class="soft" data-s="more">${ic('plus')}${c?'Add another':'Add set'}</button>${c?'':`<button type="button" class="soft" data-s="rest">${ic('clock')}Start rest</button>`}</div>`}<p class="sm dim" id="tip" style="margin-top:8px"></p>`}
+function hints(){if(!S.cat)return;if(shape!==shapeOf())rows();$('tip').textContent=tip(S);const q=S.name.trim().toLowerCase(),mine=[...scan().rec.values()].filter(r=>r.cat===S.cat).reverse().map(r=>r.name),all=[...new Map([...mine,...CAT[S.cat][2]].map(n=>[key({cat:S.cat,name:n}),n])).values()],sug=all.filter(n=>n.toLowerCase()!==q&&(!q||n.toLowerCase().includes(q))),cut=q?6:S.all||all.length<11?99:8,left=q?0:sug.length-cut;
+ $('sug').innerHTML=sug.slice(0,cut).map(n=>`<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join('')+(left>0?`<button type="button" class="morex" data-s="all">Show ${left} more</button>`:'');$('sug').hidden=!sug.length;
  const m=q?Object.entries(musclesFor(S.cat,S.name)).sort((a,b)=>b[1]-a[1]).map(x=>MUSCLE[x[0]].toLowerCase()):[],l=lastTime();
  $('hint').textContent=q?(m.length?'Works '+m.join(', ')+'.':'I can’t tell which muscles this works, so the body won’t change.')+(l?` Last time, ${nice(l.d)}: ${l.e.sets.map(s=>setTxt(l.e,s)).join(', ')}.`:''):'';
- $('how').hidden=!TUTOR.find(S.cat,S.name);$('same').hidden=!l;$('same').textContent='Use last time’s'}
+ $('how').hidden=!TUTOR.find(S.cat,S.name);$('same').hidden=!l||kind(S)==='hold';$('same').textContent='Use last time’s'}
 $('sheet').addEventListener('input',e=>{const t=e.target;if(t.id==='xn'){S.name=t.value;hints()}else if(t.dataset.i)S.sets[t.dataset.i][t.dataset.j]=t.value;keep()});
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();const a=[...$('sheet').querySelectorAll('input')],n=a[a.indexOf(e.target)+1];n?n.focus():e.target.blur()}});
-$('sheet').addEventListener('cancel',()=>{S=null;keep()});
+$('sheet').addEventListener('cancel',()=>{if(S)delete S.run;halt();S=null;keep()});
 $('sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!S)return;const a=b.dataset.s;
- if(b.dataset.cat){const was=S.cat==='cardio';S.cat=b.dataset.cat;if(was!==(S.cat==='cardio'))S.sets=[blank(S.cat==='cardio')];sheet();$('sheet').querySelector(`[data-cat=${S.cat}]`).focus()}
- else if(b.dataset.n){S.name=b.dataset.n;sheet();$(S.cat==='cardio'?'s0-1':'s0-0').focus()}
+ if(b.dataset.cat){const was=S.cat==='cardio';S.cat=b.dataset.cat;S.all=0;if(was!==(S.cat==='cardio'))S.sets=[blank(S.cat==='cardio')];sheet();$('sheet').querySelector(`[data-cat=${S.cat}]`).focus()}
+ else if(b.dataset.n){S.name=b.dataset.n;sheet();(kind(S)==='hold'?$('sheet').querySelector('.run'):$(S.cat==='cardio'?'s0-1':'s0-0')).focus()}
  else if(a==='close')closeSheet();
- else if(a==='more'){const l=S.sets[S.sets.length-1];S.sets.push(S.cat==='cardio'?blank(1):[l[0],l[1],'','']);sheet();const i=$(`s${S.sets.length-1}-1`);i.focus();i.select()}
+ else if(a==='time'){const i=+b.dataset.i;if(S.run?.i===i){halt();rows();hints();keep()}else{time(i);hints()}$('sheet').querySelectorAll('.run')[i].focus()}
+ else if(a==='more'){halt();const l=S.sets[S.sets.length-1];S.sets.push(S.cat==='cardio'?blank(1):[l[0],byTime(S)?'':l[1],'','']);sheet();if(byTime(S))return;const i=$(`s${S.sets.length-1}-1`);i.focus();i.select()}
+ else if(a==='all'){S.all=1;hints();$('sug').children[8].focus()}
  else if(a==='how')tutorial(S.cat,S.name.trim());
  else if(a==='fail'){const x=S.sets[b.dataset.i];x[2]=+x[2]?'':'1';b.setAttribute('aria-pressed',!!x[2]);keep()}
- else if(a==='rest'){setRest(Date.now());sheet()}
+ else if(a==='rest'){halt();setRest(Date.now());sheet()}
  else if(a==='norest'){setRest(0);sheet()}
  else if(a==='unrest'){S.sets[b.dataset.i][3]='';sheet()}
- else if(a==='next'){const t=String(Math.max(1,Math.round(resting()))),l=S.sets[S.sets.length-1];setRest(0);if(l[1].trim())S.sets.push([l[0],'','',t]);else l[3]=t;sheet();$(`s${S.sets.length-1}-${S.sets[S.sets.length-1][0]?1:0}`).focus()}
- else if(a==='rm'){S.sets.splice(+b.dataset.i,1);sheet()}
- else if(a==='same'){const l=lastTime();S.sets=typed(l.e).map(s=>cardio(l.e)?s:[s[0],s[1],'','']);sheet()}
+ else if(a==='next'){const t=String(Math.max(1,Math.round(resting()))),l=S.sets[S.sets.length-1];setRest(0);if(l[1].trim())S.sets.push([l[0],'','',t]);else l[3]=t;if(byTime(S)){time(S.sets.length-1);return hints()}sheet();$(`s${S.sets.length-1}-${S.sets[S.sets.length-1][0]?1:0}`).focus()}
+ else if(a==='rm'){halt();S.sets.splice(+b.dataset.i,1);sheet()}
+ else if(a==='same'){halt();const l=lastTime();S.sets=typed(l.e).map(s=>cardio(l.e)?s:[s[0],byTime(S)?'':s[1],'','']);sheet()}
  else if(a==='del'){const d=S.d,x=dayOf(d),old=x.ex;setDay(d,{ex:old.filter(y=>y.id!==S.id)});closeSheet();toast('Exercise deleted',()=>setDay(d,{ex:old}))}});
-function closeSheet(){S=null;keep();$('sheet').close()}
+function closeSheet(){if(S)delete S.run;halt();S=null;keep();$('sheet').close()}
 function saveEx(ev){ev.preventDefault();const bad=m=>{$('serr').textContent=m;$('serr').hidden=false},c=S.cat==='cardio',typed=S.name.trim().replace(/\s+/g,' '),name=(!S.id&&scan().rec.get(key(S))?.name)||typed.charAt(0).toUpperCase()+typed.slice(1);
  if(!name)return bad('Type what the exercise was.');
- const rows=S.sets.map(s=>s.map((v,j)=>c&&j===(stairs(S)?0:3)?'':v.trim())).filter(s=>c?s.some(v=>v):s[0]||s[1]).map(s=>s.map((v,j)=>v?Number(c&&j>1?v.replace(/[,\s](?=\d{3}\b)/g,'').replace(',','.'):v.replace(',','.')):0));
- if(!rows.length)return bad(c?'Fill in at least one box.':'Add at least one set.');
- if(rows.some(r=>r.some((v,j)=>!Number.isFinite(v)||v<0||v>(c?[2000,2000,2e4,2e5,250]:[2000,2000,1,1800])[j])))return bad('Use plain numbers in the boxes.');
- if(c&&rows.some(r=>r[4]&&(r[4]<30||!Number.isInteger(r[4]))))return bad('Heart rate should be a whole number from 30 to 250.');
- if(!c&&rows.some(r=>!(r[1]>=1&&Number.isInteger(r[1]))))return bad('Each set needs a whole number of reps.');
- const d=S.d||today(),x=dayOf(d),sets=rows.map(r=>({v:r.map(num)})),k=key({cat:S.cat,name});let id=S.id,ex=J(x.ex);const same=ex.find(e=>e.id!==id&&key(e)===k),old=ex.find(e=>e.id===id);
+ halt();const t=byTime(S),st=stairs(S),mt=far(S),near=dist(S)==='',use=j=>c?!(j===3&&!st||j===0&&(st||near)):!t||j===3||j===1||j===0&&kgBox();
+ const R0=S.sets.map(s=>s.map((v,j)=>use(j)?v.trim():'')).filter(s=>c?s.some(v=>v):s[0]||s[1]);
+ const list=R0.map(s=>s.map((v,j)=>!v?0:t&&j===1?sec(v):Number(c&&(j>1||mt&&!j)?v.replace(/[,\s](?=\d{3}\b)/g,'').replace(',','.'):v.replace(',','.'))));
+ if(!list.length)return bad(c?'Fill in at least one box.':t?'Time at least one set.':'Add at least one set.');
+ if(t&&list.some(r=>!(r[1]>=1&&r[1]<=7200)))return bad('Each set needs a time, like 45 or 1:30.');
+ if(list.some(r=>r.some((v,j)=>!Number.isFinite(v)||v<0||v>(c?[mt?2e5:2000,2000,2e4,2e5,250]:[2000,t?7200:2000,1,1800])[j])))return bad('Use plain numbers in the boxes.');
+ if(c&&list.some(r=>r[4]&&(r[4]<30||!Number.isInteger(r[4]))))return bad('Heart rate should be a whole number from 30 to 250.');
+ if(!c&&!t&&list.some(r=>!(r[1]>=1&&Number.isInteger(r[1]))))return bad('Each set needs a whole number of reps.');
+ const d=S.d||today(),x=dayOf(d),sets=list.map(r=>({v:r.map((v,j)=>mt&&!j?Math.round(v)/1000:num(v))})),k=key({cat:S.cat,name});let id=S.id,ex=J(x.ex);const same=ex.find(e=>e.id!==id&&key(e)===k),old=ex.find(e=>e.id===id);
  const flat=sets.map(s=>s.v),before=new Set(scan().prs.keys());
  if(same){same.sets.push(...flat);if(old)ex=ex.filter(e=>e!==old);id=same.id}
  else if(old)Object.assign(old,{cat:S.cat,name,sets:flat});
